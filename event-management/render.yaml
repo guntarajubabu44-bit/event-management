@@ -1,0 +1,70 @@
+services:
+  - type: web
+    name: tickety-api
+    runtime: node
+    rootDir: server
+    plan: starter
+    numInstances: 1
+    region: singapore
+    buildCommand: npm ci --omit=dev
+    startCommand: npm start
+    healthCheckPath: /api/health
+    autoDeploy: true
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: PORT
+        value: 10000
+      - key: TRUST_PROXY
+        value: 1
+      - key: COOKIE_SAMESITE
+        value: none
+      - key: ACCESS_TOKEN_EXPIRES_IN
+        value: 15m
+      - key: REFRESH_TOKEN_DAYS
+        value: 7
+      - key: BOOKING_HOLD_MINUTES
+        value: 10
+      - key: LOG_LEVEL
+        value: info
+      - key: MONGO_URI
+        sync: false
+      - key: JWT_SECRET
+        generateValue: true
+      - key: CLIENT_URL
+        sync: false
+      - key: RAZORPAY_KEY_ID
+        sync: false
+      - key: RAZORPAY_KEY_SECRET
+        sync: false
+      - key: RAZORPAY_WEBHOOK_SECRET
+        sync: false
+      - key: CLOUDINARY_CLOUD_NAME
+        sync: false
+      - key: CLOUDINARY_API_KEY
+        sync: false
+      - key: CLOUDINARY_API_SECRET
+        sync: false
+      - key: RESEND_API_KEY
+        sync: false
+      - key: MAIL_FROM
+        value: Tickety <no-reply@tickety.app>
+      - key: CONTACT_EMAIL
+        value: support@tickety.app
+      - key: COMPANY_LEGAL_NAME
+        value: Tickety Events Pvt. Ltd.
+      - key: COMPANY_GSTIN
+        value: 27AABCT0000A1Z5
+      - key: COMPANY_ADDRESS
+        value: Bengaluru, Karnataka 560001, India
+      - key: COMPANY_SAC_CODE
+        value: 998596
+      - key: ERROR_WEBHOOK_URL
+        sync: false
+      - key: PAYMENT_PROOF_DIR
+        value: /var/data/payment-proofs
+    # Render disks are single-instance and suspend zero-downtime deployments.
+    disk:
+      name: tickety-payment-proofs
+      mountPath: /var/data
+      sizeGB: 1

@@ -1,0 +1,23 @@
+config:
+  target: "http://127.0.0.1:5000"
+  phases:
+    - duration: 20
+      arrivalRate: 10
+      maxVusers: 200
+      name: "Ramp up to 200 concurrent Socket.IO clients"
+  engines:
+    socketio-v3:
+      transports: ["websocket"]
+      auth:
+        token: "{{ $processEnvironment.SOCKET_TEST_TOKEN }}"
+scenarios:
+  - name: "Join event availability room and listen for live updates"
+    engine: socketio-v3
+    flow:
+      - emit:
+          channel: "room:join"
+          data: "event:{{ $processEnvironment.LOAD_EVENT_ID }}"
+      - think: 15
+      - emit:
+          channel: "room:leave"
+          data: "event:{{ $processEnvironment.LOAD_EVENT_ID }}"

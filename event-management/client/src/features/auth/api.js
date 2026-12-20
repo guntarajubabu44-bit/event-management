@@ -1,0 +1,17 @@
+import api from '../../lib/api'
+
+export const register = (payload) => api.post('/auth/register', payload)
+export const login = (payload) => api.post('/auth/login', payload)
+export const requestLoginOtp = (payload) => api.post('/auth/login-otp/request', payload)
+export const verifyLoginOtp = (payload) => api.post('/auth/login-otp/verify', payload)
+export const refreshSession = () => api.post('/auth/refresh')
+export const verifyEmail = (payload) => api.post('/auth/verify-email', payload)
+export const resendVerification = (payload) => api.post('/auth/resend-verification', payload)
+export const getMe = () => api.get('/auth/me')
+export const updateMe = (payload) => api.put('/auth/me', payload)
+export const deleteMe = (payload) => api.delete('/auth/me', { data: payload })
+export const logout = () => api.post('/auth/logout')
+export const logoutEverywhere = () => api.post('/auth/logout-all')
+export const forgotPassword = (payload) => api.post('/auth/forgot-password', payload)
+export const resetPassword = (payload) => api.post('/auth/reset-password', payload)
+export const changePassword = (payload) => api.patch('/auth/password', payload)

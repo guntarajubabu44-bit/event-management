@@ -1,3 +1,6 @@
 node_modules/
 .env
 coverage/
+backups/
+uploads/
+private/payment-proofs/

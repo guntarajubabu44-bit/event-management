@@ -1,0 +1,52 @@
+# Tickety Button Implementation & Verification Report (`docs/BUTTON-REPORT.md`)
+
+## 1. Shared System Architecture Implemented
+- **`<Button>` & `<IconButton>`** ([shared/ui/Button.jsx](file:///c:/Users/YTC%20CHINTAPALLI/Desktop/RAJU%20ALL%20PROJECTS/rajubau.projects/event-management/client/src/shared/ui/Button.jsx), re-exported from [components/ui/Button.jsx](file:///c:/Users/YTC%20CHINTAPALLI/Desktop/RAJU%20ALL%20PROJECTS/rajubau.projects/event-management/client/src/components/ui/Button.jsx)): Supports `primary | secondary | ghost | danger | success` (+ `ink`), `sm | md | lg`, `min-h-[44px]` touch target across viewports, `icon`/`leftIcon`/`rightIcon`, `fullWidth`, `loading` spinner + `aria-busy`, `active:scale-[0.98]` respecting `prefers-reduced-motion`, `focus-visible` ring, and `disabledReason` rule tooltips.
+- **`<ConfirmDialog>`** ([shared/ui/Overlays.jsx](file:///c:/Users/YTC%20CHINTAPALLI/Desktop/RAJU%20ALL%20PROJECTS/rajubau.projects/event-management/client/src/shared/ui/Overlays.jsx)): Focus-trapping accessible modal with `Escape` close, consequence copy, Cancel + Confirm actions, and `busy` loading state.
+- **`<ActionButton>` & `<ToastProvider>`** ([ActionButton.jsx](file:///c:/Users/YTC%20CHINTAPALLI/Desktop/RAJU%20ALL%20PROJECTS/rajubau.projects/event-management/client/src/shared/ui/ActionButton.jsx), [ToastProvider.jsx](file:///c:/Users/YTC%20CHINTAPALLI/Desktop/RAJU%20ALL%20PROJECTS/rajubau.projects/event-management/client/src/shared/ui/ToastProvider.jsx)): Async action runner with automatic spinner, optional `ConfirmDialog`, server success/error `Toast` feedback, and React Query cache invalidation.
+- **`<Can role="..." />`** ([Can.jsx](file:///c:/Users/YTC%20CHINTAPALLI/Desktop/RAJU%20ALL%20PROJECTS/rajubau.projects/event-management/client/src/shared/ui/Can.jsx)): Central UI role visibility helper synchronized with route guards and server RBAC.
+
+---
+
+## 2. Buttons Added or Fixed
+
+| Role | Page | Label | Action | Route / Endpoint | Permission Rule | Confirmation? | Test Name |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| Public | `HomePage` | `Clear search` | Resets hero keyword, city, and date inputs | `/` | Public (any visitor) | No | `buttons-inventory.spec.js`: *Public: search + clear...* |
+| Public | `PublicEvent` | `Sign in to book with your account →` & `<Button type="submit">` | Sends logged-out user to `/login?redirect=...` and returns to event after auth; unified loading/disabledReason reserve button | `/login?redirect=/public/events/:id`, `POST /api/orders/reserve` | Public; logged-in session restored cleanly back to event | No | `buttons-inventory.spec.js`: *Public: search + clear, event login redirect return flow...* |
+| Customer | `BookingDetails` & `BookingHistory` | `Request cancellation` / `Cancel booking` / `Cancel / Refund` | Opens cancellation modal (`ConfirmDialog`), enforces event policy/cutoff, renders disabled state with rule tooltip (`disabledReason`) when disallowed | `PATCH /api/bookings/:bookingRef/cancel` | `customer` owning booking only (`403` wrong role/owner); server validates policy & seats | Yes (`Modal` / `ConfirmDialog`) | `production-review.spec.js` + `phase3-domain.test.js` + `permissions.test.js` |
+| Customer | `BookingDetails` & `BookingHistory` & `PaymentHistory` | `Download GST Invoice (PDF)` | Downloads GST PDF tax invoice via unified `<Button>` with loading/error feedback | `GET /api/bookings/:bookingRef/invoice`, `GET /api/orders/:orderRef/invoice` | Owner `customer` / event `organizer` / `admin` or valid `bookingAccessToken` (`403` otherwise) | No | `production-review.spec.js`: *customer GST invoice download...* + `phase8-production.test.js` |
+| Customer / All | `Settings` | `Save settings` & `Cancel changes` | Saves editable Full name + phone + preferences or reverts edits with Toast | `PUT /api/auth/me` | Authenticated user (`401` unauth) | No | `buttons-inventory.spec.js`: *Customer: visibility, Settings Edit Profile + Save/Cancel...* + `button-rbac-and-rules.test.js` |
+| Customer / All | `Settings` | `Update password` | Validates & updates password (`>= 8` chars), rotates session | `PATCH /api/auth/password` | Authenticated user (`401` wrong current password) | No | `auth.test.js` + `phase6-ops.test.js` |
+| Customer / All | `Settings` | `Logout everywhere` | Revokes `tokenVersion` and all refresh tokens across devices via `<ActionButton>` | `POST /api/auth/logout-all` | Authenticated user (`401` after revocation) | Yes (`ConfirmDialog`) | `buttons-inventory.spec.js`: *Logout Everywhere ConfirmDialog (Cancel & Confirm)* + `button-rbac-and-rules.test.js` |
+| Customer / Organizer / Admin | `Notifications` | `Mark all as read` & `Mark read` | Marks notifications read via `<ActionButton>` with Toast & cache refresh | `PATCH /api/notifications/read-all`, `PATCH /api/notifications/:id/read` | Authenticated recipient (`404` non-owner) | No | `phase7-realtime.test.js` + `rbac-and-migration.test.js` |
+| Organizer | `EventDetails` | `Delete event` | Replaced `window.confirm()` with `<ConfirmDialog>`; disabled with tooltip & blocked with `409` if paid/confirmed bookings exist | `DELETE /api/events/:id` | `organizer` owning event or `admin` (`403` customer, `404` other organizer, `409` paid bookings) | Yes (`ConfirmDialog`) | `buttons-inventory.spec.js`: *Organizer: ConfirmDialogs for Delete Event & Cancel Event...* + `button-rbac-and-rules.test.js` |
+| Organizer | `EventDetails` | `Cancel event` | Replaced `window.confirm()` with `<ConfirmDialog>`, cancels bookings & notifies attendees | `PATCH /api/events/:id/status` | `organizer` owning event or `admin` | Yes (`ConfirmDialog`) | `buttons-inventory.spec.js` + `events.test.js` |
+| Organizer | `EventDetails` | `Remove attendee` | Replaced `window.confirm()` with `<ConfirmDialog>` | `DELETE /api/events/:eventId/attendees/:attendeeId` | `organizer` owning event or `admin` | Yes (`ConfirmDialog`) | `events.test.js` + `permissions.test.js` |
+| Admin | `AdminEvents` | `Reject / Take down` -> `Confirm Reject & Notify` | Requires non-empty rejection reason in modal and on server (`approvalStatus === 'rejected'` rejects blank reason with `400`), writes `AuditLog`, emails/notifies organizer | `PATCH /api/admin/events/:id/moderation` | `admin` only (`403` organizer/customer, `404` missing) | Yes (`Modal` confirmation) | `buttons-inventory.spec.js`: *Admin: Reject Event requires reason...* + `button-rbac-and-rules.test.js` |
+| Admin | `AdminOrganizers` | `Suspend` / `Reactivate` | Added direct organizer account suspension/reactivation via `<ActionButton>` + `<ConfirmDialog>` | `PATCH /api/admin/users/:id/status` | `admin` only (`403` non-admin) | Yes (`ConfirmDialog`) | `buttons-inventory.spec.js`: *AdminOrganizers Suspend button opens ConfirmDialog* + `phase6-ops.test.js` |
+
+---
+
+## 3. Existing Buttons Verified Working (Preserved Unchanged)
+- **Public**: Top nav (`Home`, `Explore events`, `Login`, `Register`), hero filter search submit (`Find tickets →`), `View details` / `View` card links, `ExploreEvents` URL-synced filters + `Reset filters`, `Contact Us` form submit (`POST /api/contact`), `.ics` & Google Calendar links, Maps link, `Join waitlist`, verified-attendee reviews.
+- **Customer**: Bottom & top nav (`Overview`, `Explore events`, `My tickets`, `Payments`, `Settings`), QR Wallet pass modal & Ticket PDF download (`GET /api/tickets/:ticketCode/pdf`), Razorpay & manual UPI payment follow-up submissions.
+- **Organizer**: Sidebar navigation (`Overview`, `Events`, `Create event`, `Bookings & payments`, `Payouts & earnings`, `QR scanner`, `Coupons`, `Gate staff`), `Edit event`, `Submit for approval`, `Duplicate event`, `Export attendees CSV` (`GET /api/events/:id/attendees/export`), `Export CSV Report` (`GET /api/organizer/earnings/export`), attendee check-in & undo, payment verify/reject (`AdminBookings`).
+- **Admin**: Console sidebar navigation, Approve/Reject organizer (`AdminOrganizers`), Approve/Feature/Delete event (`AdminEvents`), Customer history/role/status (`AdminCustomers`), Refund & fraud review (`AdminBookings`, `AdminRefunds`), Financial & CSV Exports (`AdminReports`), Categories/Cities/Coupons/Reviews/Contact/Announcements/SiteContent/Finance settings, Audit Logs, Security session revocation.
+
+---
+
+## 4. Intentionally Omitted Items (with Reason)
+- **Organizer PDF Sales Report Export**: `OrganizerEarnings` already delivers formula-injection-safe CSV downloads (`GET /api/organizer/earnings/export`), while per-order GST-compliant PDF invoices (`GET /api/orders/:orderRef/invoice`, `GET /api/bookings/:bookingRef/invoice`) cover customer & organizer tax documents without adding duplicate PDF report code.
+- **Blocking Direct Guest Checkout on `/public/events/:id`**: Adding `"Sign in to book with your account →"` satisfies the logged-out redirect-back flow while preserving guest reservation (`bookingAccessToken`) compatibility for existing tests and unauthenticated bookings.
+- **Interactive Confirm Dialog on Single-Device Header `Sign out`**: Single-device sign out is non-destructive and immediately reversible, whereas session-revoking **Logout everywhere** across all devices enforces `<ConfirmDialog>`.
+
+---
+
+## 5. Verification Summary
+- **Backend Jest + Supertest** (`cd event-management/server && npm test`): **17/17 test suites passed, 88/88 tests passed** (including [button-rbac-and-rules.test.js](file:///c:/Users/YTC%20CHINTAPALLI/Desktop/RAJU%20ALL%20PROJECTS/rajubau.projects/event-management/server/tests/button-rbac-and-rules.test.js)).
+- **Playwright E2E** (`cd event-management && npm run test:e2e`): **10/10 tests passed** across [buttons-inventory.spec.js](file:///c:/Users/YTC%20CHINTAPALLI/Desktop/RAJU%20ALL%20PROJECTS/rajubau.projects/event-management/e2e/buttons-inventory.spec.js), [production-review.spec.js](file:///c:/Users/YTC%20CHINTAPALLI/Desktop/RAJU%20ALL%20PROJECTS/rajubau.projects/event-management/e2e/production-review.spec.js), and [smoke-roles.spec.js](file:///c:/Users/YTC%20CHINTAPALLI/Desktop/RAJU%20ALL%20PROJECTS/rajubau.projects/event-management/e2e/smoke-roles.spec.js) with zero console errors, zero `pageerror`s, and zero `ErrorBoundary` screens.
+- **Lint & Production Build**:
+  - Server ESLint (`npm run lint`): **0 errors, 0 warnings**
+  - Client ESLint + oxlint (`npm run lint`): **0 errors** (1 pre-existing fast-refresh warning in `AuthContext.jsx`; oxlint **0 errors, 0 warnings**)
+  - Client Vite build (`npm run build`): **succeeded (`670ms`)**

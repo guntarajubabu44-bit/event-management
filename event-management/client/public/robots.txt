@@ -1,0 +1,12 @@
+User-agent: *
+Allow: /
+Disallow: /dashboard
+Disallow: /events
+Disallow: /admin
+Disallow: /bookings
+Disallow: /tickets
+Disallow: /payments
+Disallow: /settings
+Disallow: /scanner
+
+Sitemap: /api/sitemap.xml

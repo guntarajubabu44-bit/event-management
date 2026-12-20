@@ -1,0 +1,124 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  lint-and-build:
+    name: Lint & Build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: 'npm'
+          cache-dependency-path: |
+            event-management/client/package-lock.json
+            event-management/server/package-lock.json
+
+      - name: Install client dependencies
+        working-directory: event-management/client
+        run: npm ci
+
+      - name: Install server dependencies
+        working-directory: event-management/server
+        run: npm ci
+
+      - name: Lint client & server (ESLint + oxlint)
+        working-directory: event-management
+        run: npm run lint
+
+      - name: Check formatting (Prettier)
+        working-directory: event-management/server
+        run: npx prettier --config ../.prettierrc --ignore-path ../.prettierignore --check "src/shared/utils/logger.js" "src/shared/utils/http.js" "tests/characterization.test.js" "jest.config.js"
+
+      - name: Build client
+        working-directory: event-management/client
+        run: npm run build
+
+      - name: Check server syntax
+        working-directory: event-management/server
+        run: |
+          node --check server.js
+          node --check scripts/seed.js
+
+  api-tests:
+    name: API Tests (Jest + Supertest + In-Memory MongoDB)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: 'npm'
+          cache-dependency-path: event-management/server/package-lock.json
+
+      - name: Install server dependencies
+        working-directory: event-management/server
+        run: npm ci
+
+      - name: Run API test suite (Jest)
+        working-directory: event-management/server
+        run: npm test
+
+  e2e-smoke:
+    name: E2E Smoke Tests (Playwright)
+    needs: [lint-and-build, api-tests]
+    runs-on: ubuntu-latest
+    services:
+      mongodb:
+        image: mongo:7
+        ports:
+          - 27017:27017
+        options: >-
+          --health-cmd "mongosh --quiet --eval 'db.runCommand({ ping: 1 }).ok' | grep 1"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: 'npm'
+          cache-dependency-path: |
+            event-management/package-lock.json
+            event-management/client/package-lock.json
+            event-management/server/package-lock.json
+
+      - name: Install root Playwright dependencies
+        working-directory: event-management
+        run: npm ci
+
+      - name: Install server dependencies
+        working-directory: event-management/server
+        run: npm ci
+
+      - name: Install client dependencies
+        working-directory: event-management/client
+        run: npm ci
+
+      - name: Install Playwright Chromium
+        working-directory: event-management
+        run: npx playwright install --with-deps chromium
+
+      - name: Run Playwright role smoke tests
+        working-directory: event-management
+        env:
+          E2E_MONGO_URI: mongodb://127.0.0.1:27017/tickety-e2e-test
+        run: npm run test:e2e
+
+      - name: Upload Playwright report on failure
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-report
+          path: event-management/playwright-report/
+          retention-days: 7

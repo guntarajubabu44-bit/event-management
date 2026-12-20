@@ -6,6 +6,16 @@
   "scripts": {
     "dev": "nodemon server.js",
     "start": "node server.js",
+    "seed": "node scripts/seed.js",
+    "backup": "node scripts/backup.js",
+    "migrate:customer-ids": "node scripts/backfill-customer-ids.js",
+    "migrate:roles-events": "node scripts/migrate-roles-and-events.js",
+    "test": "jest --runInBand",
+    "test:watch": "jest --runInBand --watch",
+    "test:vitest": "vitest run",
+    "lint": "eslint .",
+    "format": "prettier --config ../.prettierrc --ignore-path ../.prettierignore --write \"src/**/*.js\" \"tests/**/*.js\" \"scripts/**/*.js\" \"server.js\"",
+    "format:check": "prettier --config ../.prettierrc --ignore-path ../.prettierignore --check \"src/**/*.js\" \"tests/**/*.js\" \"scripts/**/*.js\" \"server.js\"",
     "promote-admin": "node scripts/promote-admin.js"
   },
   "dependencies": {
@@ -21,10 +31,27 @@
     "mongoose": "^8.12.1",
     "multer": "^2.4.0",
     "nodemailer": "^10.0.12",
-    "razorpay": "^2.9.8"
+    "pdfkit": "^0.21.0",
+    "pino": "^10.4.0",
+    "qrcode": "^1.5.4",
+    "razorpay": "^2.9.8",
+    "socket.io": "^4.8.4"
   },
   "devDependencies": {
-    "nodemon": "^3.1.9"
+    "@babel/core": "^8.1.8",
+    "@babel/plugin-transform-modules-commonjs": "^8.1.5",
+    "@eslint/js": "^10.0.1",
+    "babel-jest": "^30.5.2",
+    "eslint": "^10.17.0",
+    "eslint-config-prettier": "^10.2.0",
+    "globals": "^17.15.0",
+    "jest": "^30.5.2",
+    "mongodb-memory-server": "^12.0.0",
+    "nodemon": "^3.1.9",
+    "prettier": "^3.10.3",
+    "socket.io-client": "^4.8.4",
+    "supertest": "^7.3.2",
+    "vitest": "^5.1.2"
   },
   "keywords": [],
   "author": "",
